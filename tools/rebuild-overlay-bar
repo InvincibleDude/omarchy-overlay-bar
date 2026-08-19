@@ -22,8 +22,10 @@ warn() {
 [[ -f $stock_dir/Bar.qml && -f $stock_dir/BarModel.js ]] || { warn "stock bar not found at $stock_dir"; exit 0; }
 
 shopt -s nullglob
+found=0
 for patch_file in "$plugins_root"/*/overlay.patch; do
   plugin_dir="${patch_file%/overlay.patch}"
+  found=1
   tmp=$(mktemp -d) || continue
 
   if ! cp -L "$stock_dir/Bar.qml" "$stock_dir/BarModel.js" "$tmp/"; then
@@ -47,6 +49,17 @@ for patch_file in "$plugins_root"/*/overlay.patch; do
   fi
   rm -rf "$tmp"
 done
+
+# No plugin carries overlay.patch: the plugin was removed. Remove this hook
+# so it does not stay behind as an orphan. Self-removal only happens when
+# the script runs from the installed hook path.
+if (( ! found )); then
+  self=$(readlink -f "${BASH_SOURCE[0]}")
+  case $self in
+    "$HOME/.config/omarchy/hooks/post-update.d/"*) rm -f -- "$self" ;;
+  esac
+  exit 0
+fi
 
 omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
 exit 0

@@ -5,11 +5,12 @@
   "version": "1.0.0",
   "author": "InvincibleDude",
   "description": "The stock Omarchy bar without an exclusion zone. Windows keep their position when the bar shows.",
-  "kinds": ["bar"],
+  "kinds": ["bar", "service"],
   "omarchy": {
     "clonedFrom": "omarchy.bar"
   },
   "entryPoints": {
-    "bar": "generated/Bar.qml"
+    "bar": "generated/Bar.qml",
+    "service": "Service.qml"
   }
 }
