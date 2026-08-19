@@ -59,6 +59,13 @@ if ! { mkdir -p "$plugin_dir/generated" &&
   exit 0
 fi
 
+# The placeholder must be tracked (omarchy plugin add validates that the
+# entry point file exists in a fresh clone), so gitignore cannot hide the
+# local build. Mark the file skip-worktree instead: git stops reporting the
+# build as a modification. To edit the placeholder upstream, run
+# `git update-index --no-skip-worktree generated/Bar.qml` first.
+git -C "$plugin_dir" update-index --skip-worktree generated/Bar.qml >/dev/null 2>&1 || true
+
 # The QML engine does not recompile a changed file at the same URL, so a
 # plugin rescan is not enough after the files changed. Restart the shell
 # when this plugin is the active bar. Skip the restart during the bootstrap:

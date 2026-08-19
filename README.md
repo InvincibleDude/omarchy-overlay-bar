@@ -98,12 +98,15 @@ Get the current version of the plugin:
 omarchy plugin update invincibledude.overlay-bar
 ```
 
-**Note:** The local build replaces the placeholder in `generated/Bar.qml`,
-so git reports the file as modified. This is normal. If an update stops
-because the placeholder changed upstream, discard the local build first:
+**Note:** The local build replaces the placeholder in `generated/Bar.qml`.
+The rebuild script marks the file `skip-worktree`, so git does not report
+the build as a local change. If an update stops because the placeholder
+changed upstream, discard the local build first:
 
 ```bash
-git -C ~/.config/omarchy/plugins/invincibledude.overlay-bar checkout -- generated
+cd ~/.config/omarchy/plugins/invincibledude.overlay-bar
+git update-index --no-skip-worktree generated/Bar.qml
+git checkout -- generated
 ```
 
 The next activation builds the bar again.
