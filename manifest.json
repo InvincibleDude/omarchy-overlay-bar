@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "invincibledude.overlay-bar",
   "name": "Overlay Bar",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "InvincibleDude",
   "description": "The stock Omarchy bar without an exclusion zone. Windows keep their position when the bar shows.",
   "kinds": ["bar", "service"],

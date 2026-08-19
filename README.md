@@ -9,16 +9,19 @@ windows. Use it with keybindings that show the bar only while you hold a key.
 
 ## How the plugin works
 
-The plugin is the stock Omarchy bar plus one patch.
+The plugin is the stock Omarchy bar plus one patch. The repository does not
+ship built bar code. The plugin builds the bar on your machine, from the
+stock bar that your Omarchy version installed. A build on machine A is never
+used on machine B.
 
-| Path                        | Content                                                  |
-| --------------------------- | -------------------------------------------------------- |
-| `overlay.patch`             | The full change against the stock bar: 2 hunks, 4 lines. |
-| `generated/`                | Build output. The rebuild script writes these files.     |
-| `tools/rebuild-overlay-bar` | The rebuild script. Installs itself as a hook.           |
-| `Service.qml`               | Installs the rebuild hook when the shell loads the bar.  |
-| `lua/overlay-bar.lua`       | Key bindings library for the Hyprland configuration.     |
-| `manifest.json`             | The plugin manifest.                                     |
+| Path                        | Content                                                     |
+| --------------------------- | ----------------------------------------------------------- |
+| `overlay.patch`             | The full change against the stock bar: 2 hunks, 4 lines.    |
+| `generated/Bar.qml`         | A bootstrap placeholder. The first activation replaces it with the real bar, built locally. |
+| `tools/rebuild-overlay-bar` | The rebuild script.                                         |
+| `Service.qml`               | Installs the rebuild hook while the plugin is the active bar. |
+| `lua/overlay-bar.lua`       | Key bindings library for the Hyprland configuration.        |
+| `manifest.json`             | The plugin manifest.                                        |
 
 The patch makes two changes:
 
@@ -30,6 +33,18 @@ The patch makes two changes:
 
 **Caution:** Do not edit the files in `generated/`. The rebuild script
 replaces them. Edit `overlay.patch` instead.
+
+## Files the plugin writes
+
+The plugin writes only these files:
+
+- `generated/Bar.qml` and `generated/BarModel.js` in its own directory.
+- One hook: `~/.config/omarchy/hooks/post-update.d/invincibledude-overlay-bar-rebuild`.
+
+The hook contains the marker line `omarchy-overlay-bar rebuild hook`. The
+plugin replaces the hook only when the file contains this marker. If a
+different file occupies the path, the plugin does not touch it and sends a
+notification. The hook removes itself when you remove the plugin.
 
 ## Install the plugin
 
@@ -45,9 +60,9 @@ replaces them. Edit `overlay.patch` instead.
    omarchy plugin enable invincibledude.overlay-bar
    ```
 
-The plugin installs its rebuild hook itself. The hook rebuilds the plugin
-from the stock bar and the patch after each `omarchy update`. Without the
-rebuild, the plugin can become incompatible after an update of the stock bar.
+The first activation builds the bar for your Omarchy version. The plugin
+also installs its rebuild hook. The hook builds the bar again after each
+`omarchy update`, so the plugin follows the stock bar.
 
 ## Show the bar with a key (optional)
 
@@ -83,12 +98,15 @@ Get the current version of the plugin:
 omarchy plugin update invincibledude.overlay-bar
 ```
 
-**Note:** The rebuild hook writes files that git tracks. If the update stops
-because of local changes, discard the local build first:
+**Note:** The local build replaces the placeholder in `generated/Bar.qml`,
+so git reports the file as modified. This is normal. If an update stops
+because the placeholder changed upstream, discard the local build first:
 
 ```bash
 git -C ~/.config/omarchy/plugins/invincibledude.overlay-bar checkout -- generated
 ```
+
+The next activation builds the bar again.
 
 ## When the patch does not apply
 
@@ -116,7 +134,7 @@ The rebuild hook removes itself during the next `omarchy update`. To remove
 the hook immediately:
 
 ```bash
-rm ~/.config/omarchy/hooks/post-update.d/rebuild-overlay-bar
+rm ~/.config/omarchy/hooks/post-update.d/invincibledude-overlay-bar-rebuild
 ```
 
 The plugin does not change other files. The optional keybindings are your
@@ -126,5 +144,6 @@ own change in `bindings.lua`, and you remove them yourself.
 
 MIT. See [LICENSE](LICENSE).
 
-The files in `generated/` and the context lines in `overlay.patch` derive
-from [Omarchy](https://github.com/basecamp/omarchy), which is MIT licensed.
+The local build output in `generated/` and the context lines in
+`overlay.patch` derive from [Omarchy](https://github.com/basecamp/omarchy),
+which is MIT licensed.

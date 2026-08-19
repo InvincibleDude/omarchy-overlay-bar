@@ -1,64 +1,75 @@
 #!/bin/bash
-# Rebuild the Overlay Bar plugin from the installed stock bar.
+# omarchy-overlay-bar rebuild hook (invincibledude.overlay-bar)
 #
-# The plugin is the stock Omarchy bar plus overlay.patch. This script copies
-# the stock bar files, applies the patch, and writes the result to the
-# plugin's generated/ directory. Install it as a post-update hook so each
-# `omarchy update` rebuilds the plugin against the new stock bar.
+# Rebuild the Overlay Bar plugin from the stock bar that is installed on
+# this machine. The script copies the stock bar files, applies
+# overlay.patch, and writes the result to the plugin's generated/
+# directory. The build is local, so the bar always matches the Omarchy
+# version on this machine.
 #
-# If the patch does not apply, the plugin files stay unchanged, the rejects
-# go to <plugin>/overlay.patch.rej, and a notification tells the user.
+# Service.qml installs this script as a post-update hook. The script writes
+# only to its own plugin directory. It removes itself from the hooks
+# directory when the plugin is gone.
 
 set -uo pipefail
 
-plugins_root="$HOME/.config/omarchy/plugins"
+plugin_dir="$HOME/.config/omarchy/plugins/invincibledude.overlay-bar"
 stock_dir="${OMARCHY_PATH:-/usr/share/omarchy}/shell/plugins/bar"
+patch_file="$plugin_dir/overlay.patch"
 
 warn() {
   notify-send -u critical "Overlay bar" "$1" 2>/dev/null
-  echo "rebuild-overlay-bar: $1" >&2
+  echo "overlay-bar-rebuild: $1" >&2
 }
 
-[[ -f $stock_dir/Bar.qml && -f $stock_dir/BarModel.js ]] || { warn "stock bar not found at $stock_dir"; exit 0; }
-
-shopt -s nullglob
-found=0
-for patch_file in "$plugins_root"/*/overlay.patch; do
-  plugin_dir="${patch_file%/overlay.patch}"
-  found=1
-  tmp=$(mktemp -d) || continue
-
-  if ! cp -L "$stock_dir/Bar.qml" "$stock_dir/BarModel.js" "$tmp/"; then
-    warn "could not copy the stock bar files"
-    rm -rf "$tmp"
-    continue
-  fi
-
-  if ! patch --quiet --forward --reject-file="$tmp/Bar.qml.rej" "$tmp/Bar.qml" "$patch_file"; then
-    cp "$tmp/Bar.qml.rej" "$plugin_dir/overlay.patch.rej" 2>/dev/null
-    warn "overlay.patch does not apply to the stock bar. The plugin did not change. See $plugin_dir/overlay.patch.rej"
-    rm -rf "$tmp"
-    continue
-  fi
-  rm -f "$plugin_dir/overlay.patch.rej"
-
-  if ! { mkdir -p "$plugin_dir/generated" &&
-    cp "$tmp/Bar.qml" "$plugin_dir/generated/Bar.qml" &&
-    cp "$tmp/BarModel.js" "$plugin_dir/generated/BarModel.js"; }; then
-    warn "could not write the rebuilt bar to $plugin_dir/generated"
-  fi
-  rm -rf "$tmp"
-done
-
-# No plugin carries overlay.patch: the plugin was removed. Remove this hook
-# so it does not stay behind as an orphan. Self-removal only happens when
-# the script runs from the installed hook path.
-if (( ! found )); then
+# The plugin was removed. Remove this hook, if this copy runs from the
+# installed hook path. Never touch other files.
+if [[ ! -f $patch_file ]]; then
   self=$(readlink -f "${BASH_SOURCE[0]}")
   case $self in
     "$HOME/.config/omarchy/hooks/post-update.d/"*) rm -f -- "$self" ;;
   esac
   exit 0
+fi
+
+[[ -f $stock_dir/Bar.qml && -f $stock_dir/BarModel.js ]] || { warn "stock bar not found at $stock_dir"; exit 0; }
+
+tmp=$(mktemp -d) || exit 0
+trap 'rm -rf "$tmp"' EXIT
+
+cp -L "$stock_dir/Bar.qml" "$stock_dir/BarModel.js" "$tmp/" || { warn "could not copy the stock bar files"; exit 0; }
+
+if ! patch --quiet --forward --reject-file="$tmp/Bar.qml.rej" "$tmp/Bar.qml" "$patch_file"; then
+  cp "$tmp/Bar.qml.rej" "$plugin_dir/overlay.patch.rej" 2>/dev/null
+  warn "overlay.patch does not apply to the stock bar. The plugin did not change. See $plugin_dir/overlay.patch.rej"
+  exit 0
+fi
+rm -f "$plugin_dir/overlay.patch.rej"
+
+# The build equals the current files: no write, no reload.
+if cmp -s "$tmp/Bar.qml" "$plugin_dir/generated/Bar.qml" &&
+  cmp -s "$tmp/BarModel.js" "$plugin_dir/generated/BarModel.js"; then
+  exit 0
+fi
+
+if ! { mkdir -p "$plugin_dir/generated" &&
+  cp "$tmp/Bar.qml" "$plugin_dir/generated/Bar.qml" &&
+  cp "$tmp/BarModel.js" "$plugin_dir/generated/BarModel.js"; }; then
+  warn "could not write the rebuilt bar to $plugin_dir/generated"
+  exit 0
+fi
+
+# The QML engine does not recompile a changed file at the same URL, so a
+# plugin rescan is not enough after the files changed. Restart the shell
+# when this plugin is the active bar. Skip the restart during the bootstrap:
+# the placeholder runs this script from inside the shell and reloads the
+# shell itself (Quickshell.reload) when the script is done.
+if [[ -z ${OVERLAY_BAR_BOOTSTRAP:-} ]]; then
+  active=$(jq -r '.bar.id // ""' "$HOME/.config/omarchy/shell.json" 2>/dev/null)
+  if [[ $active == "invincibledude.overlay-bar" ]]; then
+    omarchy restart shell >/dev/null 2>&1
+    exit 0
+  fi
 fi
 
 omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
