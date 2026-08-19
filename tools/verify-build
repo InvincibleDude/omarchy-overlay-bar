@@ -1,0 +1,37 @@
+#!/bin/bash
+# Verify that the built bar equals the installed stock bar plus
+# overlay.patch, byte for byte. Anyone can run this on any installation at
+# any time: the plugin executes no code besides this composition.
+#
+# Exit 0 and print OK when the build matches. Exit 1 with a reason when it
+# does not.
+
+set -uo pipefail
+
+plugin_dir="$HOME/.config/omarchy/plugins/invincibledude.overlay-bar"
+stock_dir="${OMARCHY_PATH:-/usr/share/omarchy}/shell/plugins/bar"
+
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+
+cp -L "$stock_dir/Bar.qml" "$stock_dir/BarModel.js" "$tmp/" || { echo "FAIL: stock bar not found at $stock_dir"; exit 1; }
+
+if ! patch --quiet --forward "$tmp/Bar.qml" "$plugin_dir/overlay.patch"; then
+  echo "FAIL: overlay.patch does not apply to the installed stock bar"
+  exit 1
+fi
+
+fail=0
+if ! cmp -s "$tmp/Bar.qml" "$plugin_dir/generated/Bar.qml"; then
+  echo "FAIL: generated/Bar.qml differs from the installed stock bar plus overlay.patch"
+  fail=1
+fi
+if ! cmp -s "$tmp/BarModel.js" "$plugin_dir/generated/BarModel.js"; then
+  echo "FAIL: generated/BarModel.js differs from the installed stock bar copy"
+  fail=1
+fi
+(( fail )) && exit 1
+
+echo "OK: generated/ equals the installed stock bar plus overlay.patch"
+sha256sum "$stock_dir/Bar.qml" "$plugin_dir/overlay.patch" "$plugin_dir/generated/Bar.qml"
+exit 0

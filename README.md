@@ -34,6 +34,20 @@ The patch makes two changes:
 **Caution:** Do not edit the files in `generated/`. The rebuild script
 replaces them. Edit `overlay.patch` instead.
 
+## Verify the build
+
+The bar that runs is always the composition of two inspectable inputs: the
+stock bar that Omarchy installed on this machine, and `overlay.patch` from
+this repository. To confirm this byte for byte, run:
+
+```bash
+~/.config/omarchy/plugins/invincibledude.overlay-bar/tools/verify-build
+```
+
+The script builds the composition again in a temporary directory and
+compares it with the files in `generated/`. It prints `OK` and the input
+checksums when they are equal.
+
 ## Files the plugin writes
 
 The plugin writes only these files:
