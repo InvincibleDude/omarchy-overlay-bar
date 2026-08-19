@@ -1,0 +1,52 @@
+#!/bin/bash
+# Rebuild the Overlay Bar plugin from the installed stock bar.
+#
+# The plugin is the stock Omarchy bar plus overlay.patch. This script copies
+# the stock bar files, applies the patch, and writes the result to the
+# plugin's generated/ directory. Install it as a post-update hook so each
+# `omarchy update` rebuilds the plugin against the new stock bar.
+#
+# If the patch does not apply, the plugin files stay unchanged, the rejects
+# go to <plugin>/overlay.patch.rej, and a notification tells the user.
+
+set -uo pipefail
+
+plugins_root="$HOME/.config/omarchy/plugins"
+stock_dir="${OMARCHY_PATH:-/usr/share/omarchy}/shell/plugins/bar"
+
+warn() {
+  notify-send -u critical "Overlay bar" "$1" 2>/dev/null
+  echo "rebuild-overlay-bar: $1" >&2
+}
+
+[[ -f $stock_dir/Bar.qml && -f $stock_dir/BarModel.js ]] || { warn "stock bar not found at $stock_dir"; exit 0; }
+
+shopt -s nullglob
+for patch_file in "$plugins_root"/*/overlay.patch; do
+  plugin_dir="${patch_file%/overlay.patch}"
+  tmp=$(mktemp -d) || continue
+
+  if ! cp -L "$stock_dir/Bar.qml" "$stock_dir/BarModel.js" "$tmp/"; then
+    warn "could not copy the stock bar files"
+    rm -rf "$tmp"
+    continue
+  fi
+
+  if ! patch --quiet --forward --reject-file="$tmp/Bar.qml.rej" "$tmp/Bar.qml" "$patch_file"; then
+    cp "$tmp/Bar.qml.rej" "$plugin_dir/overlay.patch.rej" 2>/dev/null
+    warn "overlay.patch does not apply to the stock bar. The plugin did not change. See $plugin_dir/overlay.patch.rej"
+    rm -rf "$tmp"
+    continue
+  fi
+  rm -f "$plugin_dir/overlay.patch.rej"
+
+  if ! { mkdir -p "$plugin_dir/generated" &&
+    cp "$tmp/Bar.qml" "$plugin_dir/generated/Bar.qml" &&
+    cp "$tmp/BarModel.js" "$plugin_dir/generated/BarModel.js"; }; then
+    warn "could not write the rebuilt bar to $plugin_dir/generated"
+  fi
+  rm -rf "$tmp"
+done
+
+omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
+exit 0

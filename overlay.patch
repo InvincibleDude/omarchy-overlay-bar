@@ -1,0 +1,40 @@
+Overlay-bar patch against $OMARCHY_PATH/shell/plugins/bar/Bar.qml.
+Applied by ~/.config/omarchy/hooks/post-update.d/rebuild-overlay-bar, which
+regenerates Bar.qml from stock after every omarchy update. This file is the
+entire fork; Bar.qml and BarModel.js are generated artifacts.
+
+- The three host-injected `required` properties get defaults: shell.qml's
+  configureBar pushes them after creation for custom bars, and a required
+  property without an initial value fails component creation.
+- BarPanel never reserves an exclusion zone, so windows do not shift when
+  the bar pops in (shown while Super is held, per hypr/bindings.lua).
+
+--- stock/Bar.qml
++++ overlay/Bar.qml
+@@ -12,14 +12,14 @@
+   id: root
+ 
+   // The omarchy-shell host injects omarchyPath from OMARCHY_PATH.
+-  required property string omarchyPath
++  property string omarchyPath: ""
+   // Injected by the host shell so bar slots can resolve enabled widgets.
+-  required property var barWidgetRegistry
++  property var barWidgetRegistry: null
+   // Injected by the host shell every time shell.json is reloaded. Holds the
+   // `bar:` subtree: position, centerAnchor, layout. The host owns file IO;
+   // the bar just renders whatever it's handed. The bar font follows the
+   // OS-level fontconfig monospace binding — it is not stored in shell.json.
+-  required property var barConfig
++  property var barConfig: null
+   // Injected by the host shell. Used for shell-wide actions such as opening
+   // settings and persisting inline widget state.
+   property var shell: null
+@@ -995,7 +995,7 @@
+     // textures — which measures ~150ms against ~20ms to tear down. Parking
+     // keeps the surface alive, so showing is only a margin change.
+     visible: !remapGuard.remapping
+-    exclusionMode: root.barHidden ? ExclusionMode.Ignore : ExclusionMode.Auto
++    exclusionMode: ExclusionMode.Ignore // overlay: never reserve an exclusion zone
+ 
+     ScreenMoveRemap {
+       id: remapGuard

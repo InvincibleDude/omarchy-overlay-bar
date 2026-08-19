@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "invincibledude.overlay-bar",
+  "name": "Overlay Bar",
+  "version": "1.0.0",
+  "author": "InvincibleDude",
+  "description": "The stock Omarchy bar without an exclusion zone. Windows keep their position when the bar shows.",
+  "kinds": ["bar"],
+  "omarchy": {
+    "clonedFrom": "omarchy.bar"
+  },
+  "entryPoints": {
+    "bar": "generated/Bar.qml"
+  }
+}
