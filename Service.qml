@@ -32,6 +32,13 @@ Item {
       'src="$1/tools/rebuild-overlay-bar"; ' +
       'dst="$HOME/.config/omarchy/hooks/post-update.d/invincibledude-overlay-bar-rebuild"; ' +
       '[[ -f "$src" ]] || exit 0; ' +
+      // The installed hook is always a regular file. A symlink at the
+      // destination is never ours: writing through it would land outside
+      // the documented path. Treat it like a foreign file.
+      'if [[ -L "$dst" ]]; then ' +
+      '  notify-send -u critical "Overlay bar" "A symlink occupies $dst. The rebuild hook was not installed." 2>/dev/null; ' +
+      '  exit 0; ' +
+      'fi; ' +
       'if [[ -e "$dst" ]] && ! grep -qF "omarchy-overlay-bar rebuild hook" "$dst"; then ' +
       '  notify-send -u critical "Overlay bar" "A different file occupies $dst. The rebuild hook was not installed." 2>/dev/null; ' +
       '  exit 0; ' +
